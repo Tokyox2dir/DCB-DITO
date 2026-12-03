@@ -6,6 +6,7 @@ import dayjs, { Dayjs } from 'dayjs'
 import utc from 'dayjs/plugin/utc'
 import timezone from 'dayjs/plugin/timezone'
 import { useAuth } from '../provider/AuthProvider'
+import useAction from '../hooks/useAction'
 
 dayjs.extend(utc)
 dayjs.extend(timezone)
@@ -135,6 +136,23 @@ const ReportDownload: React.FC = () => {
   const [filteredDateRange, setFilteredDateRange] = useState<[Dayjs | null, Dayjs | null] | null>(null)
   const [calendarDates, setCalendarDates] = useState<[Dayjs | null, Dayjs | null] | null>(null)
   const { apiUrl, token } = useAuth()
+  const { busy, run } = useAction()
+  // The PDF is built on the main thread, so let the button repaint first; pdfMake calls back once the file is saved.
+  const handleExportPDF = () =>
+    run(
+      'pdf',
+      () =>
+        new Promise<void>((resolve) =>
+          setTimeout(() => {
+            try {
+              exportToPDF(resolve)
+            } catch (error) {
+              console.error('PDF export failed:', error)
+              resolve()
+            }
+          }, 0),
+        ),
+    )
   const { merchants, loading: merchantsLoading } = useMerchants()
   const { client, loading: clientLoading } = useClient()
 
@@ -248,7 +266,7 @@ const ReportDownload: React.FC = () => {
     }
   }
 
-  const exportToPDF = () => {
+  const exportToPDF = (onDone?: () => void) => {
     // Check if payment method is telco
     const isTelco = [
       'telkomsel_airtime',
@@ -683,7 +701,7 @@ const ReportDownload: React.FC = () => {
 
     pdfMake
       .createPdf(docDefinition)
-      .download(`Report-${reportType}-${filteredApp}-${filteredPaymentMethod?.name}-${dayjs().format('YYYYMMDD')}.pdf`)
+      .download(`Report-${reportType}-${filteredApp}-${filteredPaymentMethod?.name}-${dayjs().format('YYYYMMDD')}.pdf`, onDone)
   }
 
   useEffect(() => {
@@ -700,17 +718,18 @@ const ReportDownload: React.FC = () => {
         <div className='rpt-actions'>
           <button
             type='button'
-            onClick={exportToPDF}
+            onClick={handleExportPDF}
             className='sf-btn sf-btn-ghost'
-            disabled={!data || !data.summaries || data.summaries.length === 0}
+            disabled={!data || !data.summaries || data.summaries.length === 0 || busy !== null}
+            aria-busy={busy === 'pdf'}
           >
-            Export PDF
+            {busy === 'pdf' ? 'Exporting...' : 'Export PDF'}
           </button>
           <button
             type='button'
             onClick={fetchReport}
             className='sf-btn sf-btn-primary'
-            disabled={!filteredApp || !filteredPaymentMethod || loading}
+            disabled={!filteredApp || !filteredPaymentMethod || loading || busy !== null}
           >
             {loading ? 'Loading...' : 'Load Data'}
           </button>

@@ -7,6 +7,7 @@ import dayjs from 'dayjs'
 import { CircularProgress } from '@mui/material'
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded'
 import { useAuth } from '../provider/AuthProvider'
+import useAction from '../hooks/useAction'
 import { useNavigate } from 'react-router-dom'
 import formatRupiah from '../utils/FormatRupiah'
 import Badge, { type BadgeProps } from '../components/Badge'
@@ -59,6 +60,8 @@ const TransactionMerchantDetail: React.FC = () => {
   const navigate = useNavigate()
 
   const { token, apiUrl, appId, appKey, isDev } = useAuth()
+  const { busy, run } = useAction()
+  const spin = (key: string) => (busy === key ? <CircularProgress size={14} color='inherit' /> : undefined)
 
   let paymentMethod
 
@@ -256,13 +259,27 @@ const TransactionMerchantDetail: React.FC = () => {
           {isDev && (
             <>
               {transaction.status_code !== 1000 && (
-                <Button type='button' variant='outlined' color='success' onClick={handleMarkSuccess}>
+                <Button
+                  type='button'
+                  variant='outlined'
+                  color='success'
+                  disabled={busy !== null}
+                  startIcon={spin('success')}
+                  onClick={() => run('success', handleMarkSuccess)}
+                >
                   Mark Success
                 </Button>
               )}
 
               {transaction.status_code !== 1005 && (
-                <Button type='button' variant='outlined' color='error' onClick={handleMarkFailed}>
+                <Button
+                  type='button'
+                  variant='outlined'
+                  color='error'
+                  disabled={busy !== null}
+                  startIcon={spin('failed')}
+                  onClick={() => run('failed', handleMarkFailed)}
+                >
                   Mark Failed
                 </Button>
               )}
@@ -274,7 +291,8 @@ const TransactionMerchantDetail: React.FC = () => {
               type='button'
               variant='contained'
               onClick={handleResendCallback}
-              disabled={resendDisabled || resendLoading}
+              disabled={resendDisabled || resendLoading || busy !== null}
+              startIcon={resendLoading ? <CircularProgress size={14} color='inherit' /> : undefined}
             >
               {resendLoading ? 'Sending...' : resendDisabled ? `Resend (${countdown}s)` : 'Resend Callback'}
             </Button>

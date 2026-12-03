@@ -8,6 +8,7 @@ import dayjs from 'dayjs'
 import { CircularProgress } from '@mui/material'
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded'
 import { useAuth } from '../provider/AuthProvider'
+import useAction from '../hooks/useAction'
 import formatRupiah from '../utils/FormatRupiah'
 import Badge, { type BadgeProps } from '../components/Badge'
 
@@ -88,6 +89,8 @@ const TransactionDetail: React.FC = () => {
   }
 
   const { token, apiUrl, isDev } = useAuth()
+  const { busy, run } = useAction()
+  const spin = (key: string) => (busy === key ? <CircularProgress size={14} color='inherit' /> : undefined)
 
   let paymentMethod
 
@@ -483,13 +486,27 @@ const TransactionDetail: React.FC = () => {
           {isDev && (
             <>
               {transaction.status_code !== 1000 && (
-                <Button type='button' variant='outlined' color='success' onClick={handleMarkSuccess}>
+                <Button
+                  type='button'
+                  variant='outlined'
+                  color='success'
+                  disabled={busy !== null}
+                  startIcon={spin('success')}
+                  onClick={() => run('success', handleMarkSuccess)}
+                >
                   Mark Success
                 </Button>
               )}
 
               {transaction.status_code !== 1005 && (
-                <Button type='button' variant='outlined' color='error' onClick={handleMarkFailed}>
+                <Button
+                  type='button'
+                  variant='outlined'
+                  color='error'
+                  disabled={busy !== null}
+                  startIcon={spin('failed')}
+                  onClick={() => run('failed', handleMarkFailed)}
+                >
                   Mark Failed
                 </Button>
               )}
@@ -497,26 +514,30 @@ const TransactionDetail: React.FC = () => {
           )}
           <Button
             type='button'
-            onClick={() => {
-              if (transaction.payment_method === 'dana') {
-                handleCheckStatusDana()
-              } else if (transaction.payment_method === 'ovo') {
-                handleCheckStatusOvo()
-              } else if (transaction.payment_method === 'qris_harsya' || transaction.route === 'qris_harsya') {
-                handleCheckStatusQrisHarsya()
-              } else {
-                handleCheckCharging()
-              }
-            }}
-            disabled={!checkCharging}
+            onClick={() =>
+              run('check', () => {
+                if (transaction.payment_method === 'dana') {
+                  return handleCheckStatusDana()
+                } else if (transaction.payment_method === 'ovo') {
+                  return handleCheckStatusOvo()
+                } else if (transaction.payment_method === 'qris_harsya' || transaction.route === 'qris_harsya') {
+                  return handleCheckStatusQrisHarsya()
+                } else {
+                  return handleCheckCharging()
+                }
+              })
+            }
+            disabled={!checkCharging || busy !== null}
+            startIcon={spin('check')}
             variant='outlined'
           >
             Check Charging
           </Button>
           <Button
             type='button'
-            disabled={transaction.status_code != 1003 && transaction.status_code != 1000}
-            onClick={handleManualCallback}
+            disabled={(transaction.status_code != 1003 && transaction.status_code != 1000) || busy !== null}
+            startIcon={spin('callback')}
+            onClick={() => run('callback', handleManualCallback)}
             variant='contained'
           >
             Manual Callback

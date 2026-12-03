@@ -18,6 +18,8 @@ import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc'
 import timezone from 'dayjs/plugin/timezone'
 import { useAuth } from '../provider/AuthProvider'
+import useAction from '../hooks/useAction'
+import CircularProgress from '@mui/material/CircularProgress'
 
 dayjs.extend(utc)
 dayjs.extend(timezone)
@@ -211,6 +213,8 @@ export default function TransactionsMerchant() {
   const [exportCountdown, setExportCountdown] = useState(0)
   const [showMoreFilters, setShowMoreFilters] = useState(false)
   const { token, apiUrl, appId, appKey } = useAuth()
+  const { busy, run } = useAction()
+  const spin = (key: string) => (busy === key ? <CircularProgress size={14} color='inherit' /> : undefined)
   const { client } = useClient()
   const decoded: any = jwtDecode(token as string)
   const { RangePicker } = DatePicker
@@ -321,7 +325,7 @@ export default function TransactionsMerchant() {
     // Process and send formData to the server or perform other actions
     // console.log('filteredData: ', filteredData)
     setIsFiltered(true)
-    fetchData()
+    run('apply', () => fetchData())
   }
 
   const handleChange = (e: any) => {
@@ -446,17 +450,17 @@ export default function TransactionsMerchant() {
         <div className='tx-actions'>
           <Button
             variant='outlined'
-            startIcon={<FileDownloadOutlinedIcon />}
-            onClick={() => handleExport('csv')}
-            disabled={loadingExport || total > 500000 || exportCooldown}
+            startIcon={spin('csv') ?? <FileDownloadOutlinedIcon />}
+            onClick={() => run('csv', () => handleExport('csv'))}
+            disabled={busy !== null || loadingExport || total > 500000 || exportCooldown}
           >
             {loadingExport ? 'Exporting...' : exportCooldown ? `Export CSV (${exportCountdown}s)` : 'Export CSV'}
           </Button>
           <Button
             variant='contained'
-            startIcon={<FileDownloadOutlinedIcon />}
-            disabled={loadingExport || total > 30000 || exportCooldown}
-            onClick={() => handleExport('excel')}
+            startIcon={spin('excel') ?? <FileDownloadOutlinedIcon />}
+            disabled={busy !== null || loadingExport || total > 30000 || exportCooldown}
+            onClick={() => run('excel', () => handleExport('excel'))}
           >
             {loadingExport ? 'Exporting...' : exportCooldown ? `Export Excel (${exportCountdown}s)` : 'Export Excel'}
           </Button>
@@ -547,10 +551,10 @@ export default function TransactionsMerchant() {
               {moreFilterCount > 0 && <span className='tx-more-count'>{moreFilterCount}</span>}
             </Button>
             <div className='tx-filter-btns'>
-              <Button type='button' variant='outlined' onClick={handleReset}>
+              <Button type='button' variant='outlined' onClick={handleReset} disabled={busy !== null}>
                 Reset
               </Button>
-              <Button type='submit' variant='contained'>
+              <Button type='submit' variant='contained' disabled={busy !== null} startIcon={spin('apply')}>
                 Apply
               </Button>
             </div>

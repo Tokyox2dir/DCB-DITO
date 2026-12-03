@@ -4,6 +4,7 @@ import axios from 'axios'
 import type { TableColumnsType } from 'antd'
 import dayjs, { Dayjs } from 'dayjs'
 import { useAuth } from '../provider/AuthProvider'
+import useAction from '../hooks/useAction'
 import { useMerchants } from '../context/MerchantContext'
 
 import pdfMake from 'pdfmake/build/pdfmake'
@@ -116,6 +117,23 @@ const Report: React.FC = () => {
   const [filteredPaymentMethod, setFilteredPaymentMethod] = useState<{ name: string; value: string } | undefined>()
   const [filteredMonth, setFilteredMonth] = useState<Dayjs | null>(dayjs())
   const { apiUrl } = useAuth()
+  const { busy, run } = useAction()
+  // The PDF is built on the main thread, so let the button repaint first; pdfMake calls back once the file is saved.
+  const handleExportPDF = () =>
+    run(
+      'pdf',
+      () =>
+        new Promise<void>((resolve) =>
+          setTimeout(() => {
+            try {
+              exportToPDF(resolve)
+            } catch (error) {
+              console.error('PDF export failed:', error)
+              resolve()
+            }
+          }, 0),
+        ),
+    )
   const { merchants, loading: merchantsLoading } = useMerchants()
 
   // Generate app map from merchants context
@@ -180,7 +198,7 @@ const Report: React.FC = () => {
     }
   }
 
-  const exportToPDF = () => {
+  const exportToPDF = (onDone?: () => void) => {
     // Check if payment method is telco
     const isTelco = [
       'telkomsel_airtime',
@@ -583,7 +601,7 @@ const Report: React.FC = () => {
 
     pdfMake
       .createPdf(docDefinition)
-      .download(`Report-${filteredApp}-${filteredPaymentMethod?.name}-${dayjs().format('YYYYMMDD')}.pdf`)
+      .download(`Report-${filteredApp}-${filteredPaymentMethod?.name}-${dayjs().format('YYYYMMDD')}.pdf`, onDone)
   }
 
   useEffect(() => {
@@ -602,11 +620,12 @@ const Report: React.FC = () => {
         <div className='rpt-actions'>
           <button
             type='button'
-            onClick={exportToPDF}
+            onClick={handleExportPDF}
             className='sf-btn sf-btn-primary'
-            disabled={!data || !data.summaries || data.summaries.length === 0}
+            disabled={!data || !data.summaries || data.summaries.length === 0 || busy !== null}
+            aria-busy={busy === 'pdf'}
           >
-            Export PDF
+            {busy === 'pdf' ? 'Exporting...' : 'Export PDF'}
           </button>
         </div>
       </div>

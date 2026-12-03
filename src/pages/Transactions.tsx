@@ -17,6 +17,8 @@ import Badge from '../components/Badge'
 import axios from 'axios'
 import dayjs from 'dayjs'
 import { useAuth } from '../provider/AuthProvider'
+import useAction from '../hooks/useAction'
+import CircularProgress from '@mui/material/CircularProgress'
 import { jwtDecode } from 'jwt-decode'
 import utc from 'dayjs/plugin/utc'
 import timezone from 'dayjs/plugin/timezone'
@@ -213,6 +215,8 @@ export default function Transactions() {
   const [resetTrigger, setResetTrigger] = useState(0)
   const [isDateChanging, setIsDateChanging] = useState(false)
   const { token, apiUrl } = useAuth()
+  const { busy, run } = useAction()
+  const spin = (key: string) => (busy === key ? <CircularProgress size={14} color='inherit' /> : undefined)
   const fetchDataRef = useRef<(page?: number, limit?: number) => Promise<void>>()
   const dateChangeTimeoutRef = useRef<NodeJS.Timeout | null>(null)
 
@@ -364,7 +368,7 @@ export default function Transactions() {
     // Process and send formData to the server or perform other actions
     // console.log('filteredData: ', filteredData)
     setIsFiltered(true)
-    fetchData()
+    run('apply', () => fetchData())
   }
 
   const handleChange = (e: any) => {
@@ -618,17 +622,17 @@ export default function Transactions() {
         <div className='tx-actions'>
           <Button
             variant='outlined'
-            startIcon={<FileDownloadOutlinedIcon />}
-            disabled={loadingExport || total > 1400000}
-            onClick={() => handleExport('csv')}
+            startIcon={spin('csv') ?? <FileDownloadOutlinedIcon />}
+            disabled={busy !== null || loadingExport || total > 1400000}
+            onClick={() => run('csv', () => handleExport('csv'))}
           >
             {loadingExport ? 'Processing...' : 'Export CSV'}
           </Button>
           <Button
             variant='contained'
-            startIcon={<FileDownloadOutlinedIcon />}
-            disabled={loadingExport || total > 120000}
-            onClick={() => handleExport('excel')}
+            startIcon={spin('excel') ?? <FileDownloadOutlinedIcon />}
+            disabled={busy !== null || loadingExport || total > 120000}
+            onClick={() => run('excel', () => handleExport('excel'))}
           >
             {loadingExport ? 'Processing...' : 'Export Excel'}
           </Button>
@@ -727,10 +731,10 @@ export default function Transactions() {
               {moreFilterCount > 0 && <span className='tx-more-count'>{moreFilterCount}</span>}
             </Button>
             <div className='tx-filter-btns'>
-              <Button type='button' variant='outlined' onClick={handleReset}>
+              <Button type='button' variant='outlined' onClick={handleReset} disabled={busy !== null}>
                 Reset
               </Button>
-              <Button type='submit' variant='contained'>
+              <Button type='submit' variant='contained' disabled={busy !== null} startIcon={spin('apply')}>
                 Apply
               </Button>
             </div>
@@ -883,12 +887,18 @@ export default function Transactions() {
             </span>
             <ButtonAnt
               type='primary'
-              disabled={formData.status !== 1003 || selectedRows.length === 0}
-              onClick={handleBatchManualCallback}
+              disabled={formData.status !== 1003 || selectedRows.length === 0 || (busy !== null && busy !== 'batchCallback')}
+              loading={busy === 'batchCallback'}
+              onClick={() => run('batchCallback', handleBatchManualCallback)}
             >
               Manual Callback Selected
             </ButtonAnt>
-            <ButtonAnt type='default' disabled={eligibleMarkSuccessRows.length === 0} onClick={handleBatchMarkSuccess}>
+            <ButtonAnt
+              type='default'
+              disabled={eligibleMarkSuccessRows.length === 0 || (busy !== null && busy !== 'batchSuccess')}
+              loading={busy === 'batchSuccess'}
+              onClick={() => run('batchSuccess', handleBatchMarkSuccess)}
+            >
               Mark Success Selected
             </ButtonAnt>
           </div>

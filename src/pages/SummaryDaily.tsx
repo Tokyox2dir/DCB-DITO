@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Table, Typography, Spin, message, DatePicker, Select, Input, Button } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useAuth } from '../provider/AuthProvider'
+import useAction from '../hooks/useAction'
 import { useMerchants } from '../context/MerchantContext'
 
 import axios from 'axios'
@@ -50,6 +51,7 @@ const TransactionSummaryPage: React.FC = () => {
   const [paymentMethod, setPaymentMethod] = useState('')
   const [route, setRoute] = useState('')
   const { apiUrl, token } = useAuth()
+  const { busy, run } = useAction()
 
   const fetchSummary = async () => {
     setLoading(true)
@@ -236,8 +238,20 @@ const TransactionSummaryPage: React.FC = () => {
     <div className='rpt-page'>
       <div className='rpt-head'>
         <div className='rpt-actions'>
-          <Button onClick={() => handleExport('csv')}>Export CSV</Button>
-          <Button onClick={() => handleExport('xlsx')}>Export Excel</Button>
+          <Button
+            onClick={() => run('csv', () => handleExport('csv'))}
+            loading={busy === 'csv'}
+            disabled={busy !== null && busy !== 'csv'}
+          >
+            Export CSV
+          </Button>
+          <Button
+            onClick={() => run('xlsx', () => handleExport('xlsx'))}
+            loading={busy === 'xlsx'}
+            disabled={busy !== null && busy !== 'xlsx'}
+          >
+            Export Excel
+          </Button>
         </div>
       </div>
 
@@ -309,8 +323,10 @@ const TransactionSummaryPage: React.FC = () => {
           <Input placeholder='Route' value={route} onChange={(e) => setRoute(e.target.value)} style={{ width: 130 }} />
         </div>
         <span className='rpt-spacer' />
-        <Button onClick={handleReset}>Reset</Button>
-        <Button type='primary' onClick={handleFilter}>
+        <Button onClick={handleReset} disabled={loading}>
+          Reset
+        </Button>
+        <Button type='primary' onClick={handleFilter} loading={loading}>
           Filter
         </Button>
       </div>

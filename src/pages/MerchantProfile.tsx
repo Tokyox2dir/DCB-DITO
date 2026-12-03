@@ -357,7 +357,7 @@ const MerchantProfile: React.FC = () => {
           {/* Save/Cancel Buttons */}
           {editMode && (
             <div className='tx-form-footer'>
-              <Button variant='outlined' startIcon={<Cancel />} onClick={handleCancel}>
+              <Button variant='outlined' startIcon={<Cancel />} onClick={handleCancel} disabled={updateLoading}>
                 Cancel
               </Button>
               <Button variant='contained' startIcon={<Save />} onClick={handleSaveProfile} disabled={updateLoading}>

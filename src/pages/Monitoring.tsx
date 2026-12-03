@@ -598,10 +598,12 @@ export default function Monitoring() {
           </Select>
         </div>
         <div className='mon-filter-actions'>
-          <Button type='primary' onClick={handleFilter}>
+          <Button type='primary' onClick={handleFilter} loading={loading}>
             Filter
           </Button>
-          <Button onClick={handleReset}>Reset</Button>
+          <Button onClick={handleReset} disabled={loading}>
+            Reset
+          </Button>
         </div>
       </div>
 
